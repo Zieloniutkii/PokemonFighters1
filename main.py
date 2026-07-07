@@ -1,6 +1,8 @@
 
 
 import pygame
+from pygame import surface
+
 from sprites import *
 from groups import Allsprites
 from settings import *
@@ -8,37 +10,66 @@ from entities import *
 from support import *
 from dialog import *
 from game_data import *
+from monster import  Monster
+from monster_index import MonsterIndex
+from battle import Battle
 class Game():
 
     def __init__(self):
         pygame.init()
         self.display_surf=pygame.display.set_mode((window_width, window_height))
         self.clock=pygame.time.Clock()
-        self.is_running=True
 
-
-
-        #groups
+       #bools
+        self.is_running = True
+        self.is_dialog_cooldown = False
+        self.is_index=False
+        self.is_transition = False
+        # groups
         self.all_sprites=Allsprites()
         self.collision_group=pygame.sprite.Group()
         self.character_group=pygame.sprite.Group()
         self.transition_group=pygame.sprite.Group()
+        self.grass_group=pygame.sprite.Group()
 
-
+        #player_monsters
+        self.player_monsters={
+            0: Monster('Ivieron', 32),
+            1: Monster('Pluma', 15),
+            2: Monster('Cindrill', 16),
+            3: Monster('Atrox', 10),
+            4: Monster('Sparchu', 11),
+            5: Monster('Gulfin', 9),
+            6: Monster('Jacana', 10),
+            7: Monster('Pouch', 10),
+            8: Monster('Cleaf', 10),
+            9: Monster('Charmadillo', 10)
+        }
         self.dialog_tree=None
-        self.is_dialog_cooldown = False
-        self.is_transition=False
-
         self.timers={'dialog timer':Timer(1000),
                      'transition timer': Timer(1000, func=self.load_transition)}
-
         self.load_assets()
         self.maps = import_map('data', 'maps')
-
         self.setup(self.maps['world'], 'house')
 
+        #transition
+        self.tint_mode='untint'
+        self.tint_surf=pygame.Surface((window_width, window_height))
+        self.tint_progress=0
+        self.tint_dir=-1
+        self.tint_speed=6
+        # overlays
+        self.monster_index=MonsterIndex(self.player_monsters, self.fonts)
+        self.battle=None
+    def load_assets(self):
+        self.overworld_frames={'water': import_folder(join('graphics', 'tilesets', 'water')),
+                                 'coast':coast_importer(24,12, 'graphics', 'tilesets','coast'),
+                                'characters':character_import(join('graphics','characters'))}
 
-
+        self.fonts= {'dialog':import_font('graphics', 'fonts', 'PixeloidSans'),
+                     'regular':import_font('graphics', 'fonts', 'PixeloidSans', size=18),
+                     'small':import_font('graphics', 'fonts', 'PixeloidSans', size=14),
+                     'bold':import_font('graphics', 'fonts', 'dogicapixel',format='otf', size=20)}
 
     def input(self):
         keys = pygame.key.get_just_pressed()
@@ -49,11 +80,17 @@ class Game():
                         if keys[pygame.K_SPACE] and not self.is_dialog_cooldown:
 
                             self.player.block()
-                            print(character.distance)
-                            print(character.rect.center)
-                            print(self.player.rect.center)
-                            print(character.player == self.player)
+
                             character.turn()
+        if self.monster_index:
+            if not self.is_index:
+                if keys[pygame.K_m]:
+                    self.is_index=True
+                    self.player.block()
+            elif self.is_index:
+                if keys[pygame.K_m]:
+                    self.is_index=False
+                    self.player.unblock()
 
     def create_dialog(self, character):
         if not  self.dialog_tree:
@@ -67,28 +104,39 @@ class Game():
         self.is_dialog_cooldown=True
         character.can_rotate=True
         self.player.noticed=False
-    def load_assets(self):
-        self.overworld_frames={'water': import_folder(join('graphics', 'tilesets', 'water')),
-                                 'coast':coast_importer(24,12, 'graphics', 'tilesets','coast'),
-                                'characters':character_import(join('graphics','characters'))}
-
-        self.fonts= {'dialog':import_font('graphics', 'fonts', 'PixeloidSans')}
 
     def transition(self):
 
         for sprite in self.transition_group:
             if self.player.hitbox.colliderect(sprite.rect) and not self.is_transition:
                 self.player.block()
-                self.timers['transition timer'].activate()
+                self.tint_mode='tint'
+
                 self.is_transition=True
 
-    def load_transition(self):
+    def load_transition(self, dt):
 
-        for sprite in self.transition_group:
-            if self.player.hitbox.colliderect(sprite.rect) :
 
-                self.setup(self.maps[sprite.target[0]], sprite.spawn[0])
-                self.is_transition=False
+        if self.is_transition:
+            self.tint_progress += self.tint_speed + dt
+            self.tint_surf.set_alpha(self.tint_progress)
+            self.display_surf.blit(self.tint_surf, (0,0))
+
+            for sprite in self.transition_group:
+                if self.player.hitbox.colliderect(sprite.rect) :
+
+                    if self.tint_progress>=255:
+
+                        self.setup(self.maps[sprite.target[0]], sprite.spawn[0])
+                        self.is_transition=False
+                        self.tint_progress=0
+
+    def start_battle(self, opponent_monsters, opponent_type, bg):
+        self.battle=Battle(self.player_monsters, opponent_monsters, opponent_type,bg,self.fonts,self.end_battle )
+        self.player.block()
+    def end_battle(self):
+        self.battle=None
+        self.player.unblock()
 
 
     def setup(self, tmx_map, player_start_pos):
@@ -96,11 +144,9 @@ class Game():
         for group in (self.all_sprites, self.collision_group, self.character_group, self.transition_group):
             group.empty()
 
-
         #terrain
         for layer in ['Terrain', 'Terrain Top']:
             for x, y, image in tmx_map.get_layer_by_name(layer).tiles():
-
                 Sprite(self.all_sprites,
                        image,
                       (x*tile_size, y*tile_size),
@@ -141,10 +187,7 @@ class Game():
                    (obj.x, obj.y),
                              [obj.properties['pos'] if obj.properties['pos']else None],
                              [obj.properties['target'] if obj.properties['target'] else None]
-
                    )
-
-
         #Entities
         for obj in tmx_map.get_layer_by_name('Entities'):
             if obj.name=="Player" and obj.properties['pos']==player_start_pos :
@@ -169,38 +212,50 @@ class Game():
                                            game=self)
 
         for obj in tmx_map.get_layer_by_name('Monsters'):
-            MonsterPatchSprite(self.all_sprites,
+            MonsterPatchSprite((self.all_sprites, self.grass_group),
                                 obj.image,
                                 (obj.x, obj.y),
                                 self.player,
-                                obj.properties['biome'])
+                                obj.properties['biome'],
+                               obj.properties['monsters'],
+                               obj.properties['level'],
+
+                               self.start_battle
+                               )
 
     def run(self):
         while self.is_running:
+            self.display_surf.fill('White')
             dt=self.clock.tick(120)/1000
             for event in pygame.event.get():
                 if event.type==pygame.QUIT:
                     self.is_running=False
                     pygame.quit()
                     exit()
-
-            self.display_surf.fill('White')
-
+            #overlays
             if self.dialog_tree:
                 self.dialog_tree.update()
+            if self.is_index:
+                self.monster_index.update(dt)
             self.all_sprites.draw(self.player)
-            self.all_sprites.update(dt)
+            if self.battle:
+                self.battle.update(dt)
+            #func
             self.input()
+
+            self.transition()
+            self.load_transition(dt)
+            #draw
+
+            #timers
+            if not self.timers['dialog timer']:
+                self.is_dialog_cooldown = False
             for timer in self.timers.values():
                 timer.update()
 
-            self.transition()
-            if not self.timers['dialog timer']:
-                self.is_dialog_cooldown = False
-            self.timers['dialog timer'].update()
-
-
+            self.all_sprites.update(dt)
             pygame.display.update()
+
 
 if __name__=='__main__':
     game=Game()

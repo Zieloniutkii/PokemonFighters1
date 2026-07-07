@@ -115,7 +115,7 @@ class Player(AnimatedEntity):
     def __init__(self,  groups, pos, collision_group, frames, pose,map_layer='object'):
         super().__init__(groups, pos, collision_group, frames, pose,map_layer)
         self.block_on = False
-        self.speed=1500
+        self.speed=500
         self.noticed=False
 
 

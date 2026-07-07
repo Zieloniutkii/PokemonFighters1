@@ -74,20 +74,54 @@ def import_map(*path):
 def character_support(cols, rows,*path):
     frames= import_tile_map(cols, rows, *path)
     new_dict={}
-
     dirs=['down', 'left', 'right','up']
     for row, dir in enumerate(dirs):
        new_dict[dir]=[frames[col,row] for col in range(cols)]
        new_dict[f'{dir}_idle']=[frames[0, row] ]
     return new_dict
 
-
-def character_import( *path):
+def character_import(*path):
     new_dict={}
     for __, _, names in list(walk(join(*path))):
         for name in names:
             image_name=name.split('.')[0]
             new_dict[ image_name]=character_support(4,4, join(*path, image_name))
+    return new_dict
+def monster_index_support(*path, cols, rows):
+    frames=import_tile_map(cols,rows, *path)
+    new_dict=[]
+    for col in range(cols):
+
+        new_dict.append(frames[col, 0] )
+
+    return new_dict
+
+
+def monster_index_import(*path):
+    new_dict={}
+    for __, _, names in list(walk(join(*path))):
+
+        for name in names:
+            image_name=name.split('.')[0]
+            new_dict[image_name]=monster_index_support(join(*path, image_name),rows= 2,cols= 4)
+
+    return new_dict
+def pokeball_support(*path, cols, rows):
+    frames=import_tile_map(cols,rows, *path)
+    new_dict=[]
+    for row in range(rows):
+         for col in range(cols):
+
+            new_dict.append(frames[col, row])
+    return new_dict
+
+
+def pokeball_import(*path):
+    new_dict={}
+    for __, _, names in list(walk(join(*path))):
+        for name in names:
+            image_name=name.split('.')[0]
+            new_dict[image_name]=pokeball_support(join(*path, image_name),rows= 2,cols= 4)
 
     return new_dict
 
@@ -113,7 +147,7 @@ def check_relation(radius, entity, target, tolerance=30):
 
     else: return False
 
-def import_font(*path,size=30,format='.ttf' ):
-    font=pygame.font.Font(join(*path)+f'{format}', size)
+def import_font(*path,size=30,format='ttf' ):
+    font=pygame.font.Font(join(*path)+f'.{format}', size)
     return font
 
