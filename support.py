@@ -89,11 +89,10 @@ def character_import(*path):
     return new_dict
 def monster_index_support(*path, cols, rows):
     frames=import_tile_map(cols,rows, *path)
-    new_dict=[]
-    for col in range(cols):
-
-        new_dict.append(frames[col, 0] )
-
+    states=['idle', 'attack']
+    new_dict={}
+    for index, state in enumerate(states):
+            new_dict[state]=[frames[col, index] for col in range(cols)]
     return new_dict
 
 
@@ -146,6 +145,13 @@ def check_relation(radius, entity, target, tolerance=30):
             return True
 
     else: return False
+
+def bar_draw(surface, rect, maximum, current,color, bg_color, radius=3):
+    bg_rect=rect.copy()
+    current_rect=pygame.Rect(rect.topleft, (rect.width*current/maximum, rect.height))
+    pygame.draw.rect(surface,bg_color, bg_rect, 0, radius )
+    pygame.draw.rect(surface, color, current_rect, 0, radius)
+
 
 def import_font(*path,size=30,format='ttf' ):
     font=pygame.font.Font(join(*path)+f'.{format}', size)

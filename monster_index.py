@@ -28,6 +28,7 @@ class MonsterIndex:
 
         #animation
         self.monsters_frames=monster_index_import('graphics','monsters')
+        print(self.monsters_frames[self.monsters[self.current_index].name])
         self.frame_index=0
 
         #imports
@@ -77,7 +78,7 @@ class MonsterIndex:
     def screen(self, dt):
         #animation
         self.frame_index += dt * 6
-        monster_surf=self.monsters_frames[self.monsters[self.current_index].name][int(self.frame_index % 4)]
+        monster_surf=self.monsters_frames[self.monsters[self.current_index].name]['idle'][int(self.frame_index % 4)]
         self.display_surf.blit(monster_surf,monster_surf.get_rect(center=self.screen_rect.center) )
         #name
         name_surf=self.fonts['bold'].render(f'{self.monsters[self.current_index].name}', False, 'white')
@@ -97,31 +98,30 @@ class MonsterIndex:
 
     def monster_info(self):
         #HP
-        #max
-        max_hp_rect=pygame.Rect(0,0,self.screen_rect.width / 2.4 , 30).move_to(
-            topleft=(self.screen_rect.bottomleft + vector(20 , 20)))
-        pygame.draw.rect(self.display_surf, 'black', max_hp_rect,0,5)
-        #current
-        hp_rect = pygame.Rect(0, 0, (self.screen_rect.width/2.4) * self.monsters[self.current_index].hp / self.monsters[self.current_index].max_hp, 30).move_to(
-            topleft=(self.screen_rect.bottomleft + vector(20, 20)))
-        pygame.draw.rect(self.display_surf, colors['health'], hp_rect, 0, 5)
-        #text
+
         hp_text_surf=self.fonts['regular'].render(f'HP: {self.monsters[self.current_index].hp}/{self.monsters[self.current_index].max_hp}', False, 'White')
-        hp_text_rect=hp_text_surf.get_rect(center=(max_hp_rect.center +vector(-40, 0)))
+        hp_text_rect=hp_text_surf.get_rect(topleft=(self.screen_rect.bottomleft + vector(20 , 20)))
+        bar_draw(self.display_surf,
+                 pygame.Rect(hp_text_rect.topleft, (self.screen_rect.width / 2.4 , 30)),
+                 self.monsters[self.current_index].max_hp,
+                 self.monsters[self.current_index].hp,
+                 colors['health'],
+                 'black',
+                 )
         self.display_surf.blit(hp_text_surf, hp_text_rect)
         #EP
         # max
-        max_ep_rect = pygame.Rect(0, 0, self.screen_rect.width / 2.4, 30).move_to(
-            topleft=(self.screen_rect.bottomleft + vector(self.screen_rect.width/2, 20)))
-        pygame.draw.rect(self.display_surf, 'black', max_ep_rect, 0, 2)
-        # current
-        ep_rect = pygame.Rect(0, 0, (self.screen_rect.width/2.4) * self.monsters[self.current_index].ep / self.monsters[self.current_index].max_ep, 30).move_to(
-            topleft=(self.screen_rect.bottomleft + vector(self.screen_rect.width / 2, 20)))
-        pygame.draw.rect(self.display_surf, colors['energy'], ep_rect, 0, 2)
-        # text
+
         ep_text_surf = self.fonts['regular'].render(
             f'EP: {self.monsters[self.current_index].ep}/{self.monsters[self.current_index].max_ep}', False, 'White')
-        ep_text_rect = hp_text_surf.get_rect(center=(max_ep_rect.center + vector(-40, 0)))
+        ep_text_rect = hp_text_surf.get_rect(topleft=(self.screen_rect.bottomleft + vector(self.screen_rect.width/2, 20)))
+        bar_draw(self.display_surf,
+                 pygame.Rect(ep_text_rect.topleft,(self.screen_rect.width / 2.4 , 30)),
+                 self.monsters[self.current_index].max_ep,
+                 self.monsters[self.current_index].ep,
+                 colors['energy'],
+                 'black',
+                 )
         self.display_surf.blit(ep_text_surf, ep_text_rect)
 
         #Stats text
@@ -168,7 +168,7 @@ class MonsterIndex:
 
 
     def update(self,dt):
-        self.monsters[self.current_index].update()
+        self.monsters[self.current_index].update(dt)
 
         self.input()
         self.display_surf.blit(self.tint_surf, (0,0))

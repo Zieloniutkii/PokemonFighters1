@@ -233,11 +233,13 @@ class Game():
                     pygame.quit()
                     exit()
             #overlays
+            self.all_sprites.draw(self.player)
             if self.dialog_tree:
                 self.dialog_tree.update()
+
             if self.is_index:
                 self.monster_index.update(dt)
-            self.all_sprites.draw(self.player)
+
             if self.battle:
                 self.battle.update(dt)
             #func

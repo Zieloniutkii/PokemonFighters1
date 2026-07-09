@@ -25,3 +25,31 @@ colors={'light_grey':"#474747",
         'chosen':'#d7d977'}
 
 
+
+BATTLE_POSITIONS = {
+    'left': {0: (633, 500), 1: (333, 750), 2: (633, 1000)},
+    'right': {0: (1566, 500), 1: (1266, 750), 2: (1566, 100)}
+}
+
+BATTLE_LAYERS = {
+    'outline': 0,
+    'name': 1,
+    'monster': 2,
+    'effects': 3,
+    'overlay': 4
+}
+
+BATTLE_CHOICES = {
+    'full': {
+        'fight': {'pos': vector(30, -60), 'icon': 'sword'},
+        'defend': {'pos': vector(40, -20), 'icon': 'shield'},
+        'switch': {'pos': vector(40, 20), 'icon': 'arrows'},
+        'catch': {'pos': vector(30, 60), 'icon': 'hand'}},
+
+    'limited': {
+        'fight': {'pos': vector(30, -40), 'icon': 'sword'},
+        'defend': {'pos': vector(40, 0), 'icon': 'shield'},
+        'switch': {'pos': vector(30, 40), 'icon': 'arrows'}}
+}
+
+
