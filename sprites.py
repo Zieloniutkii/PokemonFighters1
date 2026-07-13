@@ -1,5 +1,4 @@
-import pygame
-from pygame.surface import Surface
+
 
 from Programs.pygame.platformer_game.settings import animation_speed
 from timer import Timer
@@ -41,12 +40,13 @@ class MonsterPatchSprite(Sprite):
         self.monsters_list=[]
         self.lvl=lvl
         self.start_battle=start_battle
+
         for n in range(self.monsters.count(',')+1):
             self.monsters_list.append(self.monsters.split(',')[n])
 
     def find(self):
         options=['find', '']
-        weights=[1,5]
+        weights=[1,50]
 
         if self.player.rect.colliderect(self.hitbox):
 
@@ -60,9 +60,10 @@ class MonsterPatchSprite(Sprite):
         else:
             self.is_on=False
 
+
     def update(self, dt):
         self.find()
-class BattleSprites(pygame.sprite.Sprite):
+class BattleSpritesGroup(pygame.sprite.Sprite):
         def __init__(self, pos, group, monster, index, entity, font):
             super().__init__(group)
             self.pos = pos
@@ -71,6 +72,7 @@ class BattleSprites(pygame.sprite.Sprite):
             self.entity = entity
             self.font = font
             self.padding = 10
+
             if entity == 'player':
                 self.dir = 1
             else:
@@ -98,9 +100,10 @@ class BattleSprites(pygame.sprite.Sprite):
             self.image.set_alpha(self.tilt_index)
 
 
-class MonsterSprite(BattleSprites):
+class MonsterSprite(BattleSpritesGroup):
     def __init__(self, pos, frames, groups, monster, index, pos_index, entity, apply_attack, create_monster, surf):
         super().__init__(pos, groups, monster, index, entity, font=None)
+
         self.pos_index=pos_index
         self.frame_index, self.frames, self.state = 0, frames, 'idle'
         self.target_sprite = None
@@ -108,33 +111,55 @@ class MonsterSprite(BattleSprites):
         self.apply_attack = apply_attack
         self.create_monster = create_monster
         self.display_surf=surf
+        self.monster=monster
+        self.highlight=False
+
         # sprite setup
         self.image = self.frames[self.state][self.frame_index]
         self.rect = self.image.get_frect(center=pos)
-    def selected(self):
-        mouse=pygame.mouse.get_pos()
-        if self.rect.collidepoint(mouse):
-            mask=pygame.mask.from_surface(self.image)
-            mask_surf=mask.to_surface(setcolor='white', unsetcolor='black')
-            mask_surf.set_colorkey('black')
-            for dx ,dy in ((-3,0),(3,0),(0,-3),(0,3)):
-                self.display_surf.blit(mask_surf, (dx+self.rect.x,dy+self.rect.y))
+        self.z = BATTLE_LAYERS['monster']
+
+        self.timers={
+            'remove highlight':Timer(200, func=lambda: self.set_highlight(False))
+        }
+
+    def set_highlight(self, value):
+        self.highlight=value
+
+        if value:
+            self.timers['remove highlight'].activate()
+
 
     def animate(self, dt):
-        if not self.is_hiding:
-                self.frame_index+=dt*6
+        if self.monster.is_selected :
+            mask = pygame.mask.from_surface(self.image)
+            mask_surf = mask.to_surface(setcolor='white', unsetcolor='black')
+            mask_surf.set_colorkey('black')
+            for dx, dy in ((-4, 0), (4, 0), (0, -4), (0, 4)):
+                self.display_surf.blit(mask_surf, (dx + self.rect.x, dy + self.rect.y))
+        if self.highlight:
+
+            mask = pygame.mask.from_surface(self.image)
+            mask_surf = mask.to_surface(setcolor='white', unsetcolor='black')
+            mask_surf.set_colorkey('black')
+            self.image = mask_surf
+        if not self.is_hiding and not self.highlight:
+                self.frame_index+=dt*randint(5,6)
                 self.image=self.frames[self.state][int(self.frame_index%len(self.frames))]
 
     def update(self, dt):
-        self.catch(dt),
+        for timer in self.timers.values():
+            timer.update()
+        self.catch(dt)
         self.appear(dt)
         self.animate(dt)
-        self.selected()
         self.image.set_alpha(self.tilt_index)
+        self.monster.update(dt)
 
-class MonsterNameSprite(BattleSprites):
+class MonsterNameSprite(BattleSpritesGroup):
     def __init__(self,pos, group, monster, index, entity,font):
         super().__init__(pos, group, monster, index, entity,font)
+        self.z = BATTLE_LAYERS['name']
 
     def update(self,dt):
 
@@ -148,7 +173,7 @@ class MonsterNameSprite(BattleSprites):
             self.text_surf.blit(self.text, self.text.get_rect(center=(width / 2, height / 2)))
 
             self.image = self.text_surf
-            self.rect = self.image.get_rect(center=(self.pos - vector(self.dir * 100, 100)))
+            self.rect = self.image.get_rect(center=(self.pos - vector(self.dir * 100, 80)))
 
 
             self.catch(dt)
@@ -156,10 +181,10 @@ class MonsterNameSprite(BattleSprites):
             self.image.set_alpha(int(self.tilt_index))
 
 
-class MonsterLvlSprite(BattleSprites):
+class MonsterLvlSprite(BattleSpritesGroup):
     def __init__(self,pos, group, monster, index, entity,font):
         super().__init__(pos, group, monster, index, entity,font)
-
+        self.z = BATTLE_LAYERS['name']
     def update(self,dt):
         self.text=self.font.render(f"lvl: {self.monster.lvl}",False, 'Black')
         width=self.text.width+self.padding
@@ -169,7 +194,7 @@ class MonsterLvlSprite(BattleSprites):
         pygame.draw.rect(surf,'White', surf.get_rect(topleft=(0,0)),0,2)
         surf.blit(self.text, self.text.get_rect(center=(width/2, height/2)))
         self.image=surf
-        self.rect=self.image.get_rect(center=(self.pos -vector(self.dir*100, 80)))
+        self.rect=self.image.get_rect(center=(self.pos -vector(self.dir*100, 60)))
 
         self.appear(dt)
         self.catch(dt),
@@ -177,62 +202,51 @@ class MonsterLvlSprite(BattleSprites):
         self.image.set_alpha(self.tilt_index)
 
 
-class MonsterStatSprite(BattleSprites):
+class MonsterStatSprite(BattleSpritesGroup):
     def __init__(self,pos, group, monster, index, entity,font, surf):
         super().__init__(pos, group, monster, index, entity,font)
         self.display_surf=surf
         self.tilt_speed=10000
+        self.image = pygame.Surface((160, 70))
+        self.z = BATTLE_LAYERS['overlay']
 
-    def hp(self):
-        # hp
-        text = self.font.render(f'HP: {self.monster.hp}/{self.monster.max_hp}', False, 'Black')
-        text_rect = text.get_rect(center=(self.pos - vector(30, -90)))
-        width = 150
-        height = text_rect.height
-        surf = pygame.Surface((width, height), pygame.SRCALPHA)
-        surf.fill((0, 0, 0, 0))
-        pygame.draw.rect(surf, 'white', surf.get_rect(topleft=(0, 0)), 0, 3)
-        surf.blit(text, text.get_rect(center=(width / 2, height / 2)))
-        self.image=surf
-        self.rect=text_rect
+        self.rect = self.image.get_rect(midbottom=(self.pos+vector(0,150)))
+        self.image_rect = pygame.Rect(self.rect.topleft+vector(-2,-2), (164, 74))
 
-        if not self.is_hiding:
+        self.image.fill('white')
 
-            bar_draw(self.display_surf,
-                 pygame.Rect(text_rect.bottomleft, (150, 5)),
-                 self.monster.max_hp,
-                 self.monster.hp,
-                 colors['health'],
-                 'black'
-                 )
+    def update(self, dt):
+            pygame.draw.rect(self.display_surf, 'white', self.image_rect, 0, 3)
+            bar_colors={0:colors['health'], 1:colors['energy'], 2:'grey'}
+            names={0:'HP', 1:'EP'}
 
-            self.display_surf.blit(surf, text_rect)
-    def ep(self):
-        # ep
-        text = self.font.render(f'EP: {self.monster.ep}/{self.monster.max_ep}', False, 'Black')
-        text_rect = text.get_rect(center=(self.pos - vector(30, -120)))
-        width = 150
-        height = text_rect.height
-        surf = pygame.Surface((width, height), pygame.SRCALPHA)
-        surf.fill((0, 0, 0, 0))
-        pygame.draw.rect(surf, 'white', surf.get_rect(topleft=(0, 0)), 0, 3)
-        surf.blit(text, text.get_rect(center=(width / 2, height / 2)))
-        if not self.is_hiding:
-            bar_draw(self.display_surf,
-                 pygame.Rect(text_rect.bottomleft, (150, 5)),
-                 self.monster.max_ep,
-                 self.monster.ep,
-                 colors['energy'],
-                 'black'
-                 )
+            for index, (now, max) in enumerate(self.monster.get_info()):
+                if index <2:
 
-            self.display_surf.blit(surf, text_rect)
-    def update(self,dt):
-        self.hp()
-        self.ep()
-        self.catch(dt),
-        self.appear(dt)
-        self.image.set_alpha(self.tilt_index)
+                    text= self.font.render(f'{names[index]}: {now}/{max}', False, 'Black')
+                    text_rect = text.get_rect(topleft=(self.rect.width*0.05 , index*self.rect.height/2))
+                    self.image.blit(text, text_rect)
+                    if not self.is_hiding:
+                        bar_draw(self.image,
+                                 pygame.Rect(text_rect.bottomleft, (self.rect.width*0.9, 4)),
+                                 max,
+                                 now,
+                                 bar_colors[index],
+                                 'black'
+                                 )
+                else:
+                    bar_draw(self.image,
+                                 pygame.Rect((0 , self.rect.height -4), (self.rect.width, 4)),
+                                 max,
+                                 now,
+                                 bar_colors[index],
+                                 'black'
+                                 )
+
+
+            self.catch(dt),
+            self.appear(dt)
+
 
 class AnimatedSprite(Sprite):
     def __init__(self, groups, frames, pos, map_layer='object'):

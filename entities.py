@@ -4,6 +4,7 @@
 from timer import Timer
 from settings import *
 from support import check_relation
+from monster import Monster
 class AnimatedEntity(pygame.sprite.Sprite):
     def __init__(self, groups, pos, collision_group, frames, pose, map_layer='object'):
         super().__init__(groups)
@@ -36,8 +37,6 @@ class AnimatedEntity(pygame.sprite.Sprite):
             self.rect.x += self.speed * self.dir.x * dt
             self.hitbox.center = self.rect.center
 
-
-
         if char=='player':
             self.pos_vector.x += self.speed * self.dir.x * dt
             self.rect.x = self.pos_vector.x
@@ -66,9 +65,6 @@ class AnimatedEntity(pygame.sprite.Sprite):
             self.pose = 'up'
         elif self.dir.y > 0:
             self.pose = 'down'
-
-
-
 
     def collisions(self, direction):
 
@@ -162,19 +158,19 @@ class Character(AnimatedEntity):
         self.can_rotate=True
         self.looking_directions=self.character_data['directions']
         self.looking_directions_index=0
-        
-
-
-
+        self.biome=self.character_data['biome']
+        self.monsters={}
+        for index, (name, lvl) in self.character_data['monsters'].items():
+            self.monsters[index]=Monster(name,lvl)
         self.look_timer=Timer(randint(5000,10000))
         self.look_timer.activate()
 
     def look_around(self):
-        if not self.look_timer and self.can_rotate:
-            self.looking_directions_index+=1
-            self.pose=self.looking_directions[self.looking_directions_index %len(self.looking_directions)]
-            self.look_timer.activate()
 
+            if not self.look_timer and self.can_rotate:
+                self.looking_directions_index+=1
+                self.pose=self.looking_directions[self.looking_directions_index %len(self.looking_directions)]
+                self.look_timer.activate()
 
 
     def get_dialog(self):
@@ -184,22 +180,21 @@ class Character(AnimatedEntity):
 
         if check_relation( 400, self,self.player) and not self.game.is_dialog_cooldown and self.is_looking_around:
 
-            self.change_dir(self.player)
-            self.player.change_dir(self)
-            self.player.noticed=True
-            self.walk_on=True
 
-            self.speed=300
-            self.player.block()
+
+
+            if not self.game.is_battle:
+                self.change_dir(self.player)
+                self.player.change_dir(self)
+                self.player.noticed = True
+                self.walk_on = True
+                self.speed = 300
+                self.player.block()
 
     def turn(self):
         self.walk_on = True
         self.change_dir(self.player)
-
         self.speed = 300
-
-
-
 
     def update(self, dt):
 

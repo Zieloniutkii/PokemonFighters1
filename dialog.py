@@ -1,7 +1,7 @@
 from settings import *
 from timer import Timer
 class DialogTree:
-    def __init__(self, character, player, groups, font,end_dialog ):
+    def __init__(self, character, player, groups, font,end_dialog , start_battle):
         self.player=player
         self.end_dialog=end_dialog
         self.character=character
@@ -10,6 +10,7 @@ class DialogTree:
         self.dialog = character.get_dialog()
         self.dialog_num=len(self.dialog)
         self.dialog_index=0
+        self.start_battle=start_battle
         self.current_dialog=DialogSprite(self.character,self.dialog[int(self.dialog_index)], self.groups, self.font )
         self.space_cooldown=Timer(500, autostart=True)
     def input(self):
@@ -26,6 +27,8 @@ class DialogTree:
                 self.space_cooldown.activate()
             else:
                 self.end_dialog(self.character)
+                print(self.character.monsters)
+                self.start_battle(self.character.monsters, 'enemy', self.character.biome)
 
     def update(self):
         self.space_cooldown.update()

@@ -25,6 +25,7 @@ class Game():
         self.is_dialog_cooldown = False
         self.is_index=False
         self.is_transition = False
+        self.is_battle=False
         # groups
         self.all_sprites=Allsprites()
         self.collision_group=pygame.sprite.Group()
@@ -34,20 +35,37 @@ class Game():
 
         #player_monsters
         self.player_monsters={
-            0: Monster('Ivieron', 32),
-            1: Monster('Pluma', 15),
-            2: Monster('Cindrill', 16),
-            3: Monster('Atrox', 10),
-            4: Monster('Sparchu', 11),
-            5: Monster('Gulfin', 9),
-            6: Monster('Jacana', 10),
-            7: Monster('Pouch', 10),
+            0: Monster('Jacana', 32),
+            1: Monster('Charmadillo', 32),
+            2: Monster('Pluma', 32),
+            3: Monster('Ivieron', 32),
+            4: Monster('Cindrill', 16),
+            5: Monster('Atrox', 10),
+            6: Monster('Sparchu', 11),
+            7: Monster('Gulfin', 9),
             8: Monster('Cleaf', 10),
-            9: Monster('Charmadillo', 10)
+            9: Monster('Pouch', 10),
+
         }
+
+        self.dummy_monsters = {
+            0: Monster('Jacana', 3),
+            1: Monster('Charmadillo', 3),
+            2: Monster('Pluma', 3),
+            3: Monster('Ivieron', 32),
+            4: Monster('Cindrill', 16),
+            5: Monster('Atrox', 10),
+            6: Monster('Sparchu', 11),
+            7: Monster('Gulfin', 9),
+            8: Monster('Cleaf', 10),
+            9: Monster('Pouch', 10),
+
+        }
+
         self.dialog_tree=None
         self.timers={'dialog timer':Timer(1000),
-                     'transition timer': Timer(1000, func=self.load_transition)}
+                     'transition timer': Timer(1000, func=self.load_transition),
+                     'battle_cooldown':Timer(2000)}
         self.load_assets()
         self.maps = import_map('data', 'maps')
         self.setup(self.maps['world'], 'house')
@@ -61,6 +79,10 @@ class Game():
         # overlays
         self.monster_index=MonsterIndex(self.player_monsters, self.fonts)
         self.battle=None
+        self.is_battle = True
+
+        self.player.block()
+        self.battle = Battle(self.player_monsters, self.dummy_monsters, 'enemy', 'forest', self.fonts, self.end_battle)
     def load_assets(self):
         self.overworld_frames={'water': import_folder(join('graphics', 'tilesets', 'water')),
                                  'coast':coast_importer(24,12, 'graphics', 'tilesets','coast'),
@@ -93,8 +115,9 @@ class Game():
                     self.player.unblock()
 
     def create_dialog(self, character):
-        if not  self.dialog_tree:
-            self.dialog_tree=DialogTree(character, self.player, self.all_sprites, self.fonts['dialog'], self.end_dialog)
+        if not  self.dialog_tree and not self.is_battle:
+            self.player.block()
+            self.dialog_tree=DialogTree(character, self.player, self.all_sprites, self.fonts['dialog'], self.end_dialog, self.start_battle)
 
     def end_dialog(self, character):
         self.dialog_tree=None
@@ -132,11 +155,14 @@ class Game():
                         self.tint_progress=0
 
     def start_battle(self, opponent_monsters, opponent_type, bg):
+        self.is_battle = True
         self.battle=Battle(self.player_monsters, opponent_monsters, opponent_type,bg,self.fonts,self.end_battle )
         self.player.block()
+
     def end_battle(self):
         self.battle=None
         self.player.unblock()
+        self.timers['battle_cooldown'].activate()
 
 
     def setup(self, tmx_map, player_start_pos):
@@ -209,6 +235,7 @@ class Game():
                                            TRAINER_DATA[obj.properties['character_id']],
                                            self.create_dialog,
                                            obj.properties['radius'],
+
                                            game=self)
 
         for obj in tmx_map.get_layer_by_name('Monsters'):
@@ -244,16 +271,18 @@ class Game():
                 self.battle.update(dt)
             #func
             self.input()
-
             self.transition()
             self.load_transition(dt)
             #draw
 
             #timers
+
             if not self.timers['dialog timer']:
                 self.is_dialog_cooldown = False
             for timer in self.timers.values():
                 timer.update()
+            if not self.timers['battle_cooldown'] and not self.battle:
+                self.is_battle=False
 
             self.all_sprites.update(dt)
             pygame.display.update()

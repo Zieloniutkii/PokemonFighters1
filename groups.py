@@ -33,5 +33,13 @@ class Allsprites(pygame.sprite.Group):
                 self.surf.blit(sprite.image, sprite.rect.topleft + self.off_set)
 
                 sprite.old_hitbox=sprite.rect.copy()
+class BattleSprites(pygame.sprite.Group):
+    def __init__(self):
+        super().__init__()
+        self.display_surf=pygame.display.get_surface()
+
+    def draw(self):
+        for sprite in sorted(self, key=lambda sprite: sprite.z):
+            self.display_surf.blit(sprite.image, sprite.rect)
 
 
