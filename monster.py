@@ -12,8 +12,6 @@ class Monster:
         self.element=MONSTER_DATA[self.name]['stats']['element']
         self.base_stats=MONSTER_DATA[self.name]['stats']
         self.abilities=MONSTER_DATA[self.name]['abilities']
-        self.held_abilities={}
-
 
         self.attack=ATTACK_DATA
         self.icon=import_image('graphics','icons',self.name)
@@ -29,10 +27,18 @@ class Monster:
     def __repr__(self):
         return f'monster: {self.name}'
 
-    def get_ability(self):
-        for lvl ,ability in MONSTER_DATA[self.name]['abilities'].items():
-            if lvl <=self.lvl and ATTACK_DATA[ability]['cost']<=self.ep:
-                self.held_abilities[ability]=ATTACK_DATA[ability]
+    def recive_ep(self):
+        if self.ep <self.max_ep:
+            self.ep+=int(self.base_stats['recovery']*self.lvl*0.1)
+        else:
+            self.ep=self.max_ep
+
+    def get_ability(self, all):
+        if all:
+            return [self.attack[ability] for lvl, ability in self.abilities.items()]
+        else:
+            return [self.attack[ability] for lvl, ability in self.abilities.items() if self.lvl >= lvl and ATTACK_DATA[ability]['cost'] < self.ep]
+
 
     def get_info(self):
         return [
@@ -41,14 +47,17 @@ class Monster:
             (self.initiative, 100)
         ]
     def ready(self, dt):
-        if self.initiative<=100:
+        if self.initiative<=110:
            self.initiative+=dt*self.base_stats['speed']*self.lvl*0.1
-        else:self.initiative=100
+        else:self.initiative=110
 
     def exp(self):
         A=50
         B=1.12
         return int(A*B**self.lvl)
+
+    def drain_energy(self, attack):
+        self.ep -=attack['cost']
 
     def lvl_up(self):
         if self.experience>=self.exp():
@@ -59,4 +68,4 @@ class Monster:
         if not self.paused:
             self.ready(dt)
             self.lvl_up()
-            self.get_ability()
+

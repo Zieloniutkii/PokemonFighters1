@@ -292,7 +292,7 @@ MONSTER_DATA = {
 		'abilities': {0: 'scratch', 5: 'spark', 15: 'splash', 20: 'ice', 25: 'heal'},
 		'evolve': ('Gulfin', 34)},
 	'Gulfin': {
-		'stats': {'element': 'water', 'max_health': 18, 'max_energy': 20, 'attack': 3, 'defense': 10, 'recovery': 18, 'speed': 2},
+		'stats': {'element': 'water', 'max_health': 18, 'max_energy': 20, 'attack': 3, 'defense': 10, 'recovery': 18, 'speed': 20},
 		'abilities': {0: 'scratch', 5: 'spark', 15: 'splash', 20: 'ice', 25: 'heal'},
 		'evolve': ('Finiette', 45)},
 	'Finiette': {
@@ -330,14 +330,14 @@ MONSTER_DATA = {
 }
 
 ATTACK_DATA = {
-	'burn':       {'target': 'opponent', 'amount': 2,    'cost': 15, 'element': 'fire',   'animation': 'fire'},
-	'heal':       {'target': 'player',   'amount': -1.2, 'cost': 600, 'element': 'plant',  'animation': 'green'},
-	'battlecry':  {'target': 'player',   'amount': -1.4, 'cost': 20, 'element': 'normal', 'animation': 'green'},
-	'spark':      {'target': 'opponent', 'amount': 1.1,  'cost': 20, 'element': 'fire',   'animation': 'fire'},
-	'scratch':    {'target': 'opponent', 'amount': 1.2,  'cost': 20, 'element': 'normal', 'animation': 'scratch'},
-	'splash':     {'target': 'opponent', 'amount': 2,    'cost': 15, 'element': 'water',  'animation': 'splash'},
-	'fire':       {'target': 'opponent', 'amount': 2,    'cost': 15, 'element': 'fire',   'animation': 'fire'},
-	'explosion':  {'target': 'opponent', 'amount': 2,    'cost': 90, 'element': 'fire',   'animation': 'explosion'},
-	'annihilate': {'target': 'opponent', 'amount': 3,    'cost': 30, 'element': 'fire',   'animation': 'explosion'},
-	'ice':        {'target': 'opponent', 'amount': 2,    'cost': 15, 'element': 'water',  'animation': 'ice'},
+	'burn':       {'name':'burn','target': 'opponent', 'amount': 2,    'cost': 15, 'element': 'fire',   'animation': 'fire'},
+	'heal':       {'name':'heal','target': 'player',   'amount': -1.2, 'cost': 100, 'element': 'plant',  'animation': 'green'},
+	'battlecry':  {'name':'battlecry','target': 'player',   'amount': -1.4, 'cost': 20, 'element': 'normal', 'animation': 'green'},
+	'spark':      {'name':'spark','target': 'opponent', 'amount': 1.1,  'cost': 20, 'element': 'fire',   'animation': 'fire'},
+	'scratch':    {'name':'scratch','target': 'opponent', 'amount': 1.2,  'cost': 20, 'element': 'normal', 'animation': 'scratch'},
+	'splash':     {'name':'splash','target': 'opponent', 'amount': 2,    'cost': 15, 'element': 'water',  'animation': 'splash'},
+	'fire':       {'name':'fire','target': 'opponent', 'amount': 2,    'cost': 15, 'element': 'fire',   'animation': 'fire'},
+	'explosion':  {'name':'explosion','target': 'opponent', 'amount': 2,    'cost': 90, 'element': 'fire',   'animation': 'explosion'},
+	'annihilate': {'name':'annihilate','target': 'opponent', 'amount': 3,    'cost': 30, 'element': 'fire',   'animation': 'explosion'},
+	'ice':        {'name':'ice','target': 'opponent', 'amount': 2,    'cost': 15, 'element': 'water',  'animation': 'ice'},
 }

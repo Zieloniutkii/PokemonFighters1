@@ -1,4 +1,5 @@
 import pygame
+from requests.packages import target
 
 from sprites import *
 
@@ -30,6 +31,9 @@ class Battle:
         self.monster_alpha_index = 0
         self.current_monster=None
 
+        #attacks
+        self.attack_frames = import_attack('graphics','attacks')
+
         #pokeball
         self.pokeball_index = 0
         self.pokeball_frames = None
@@ -49,6 +53,8 @@ class Battle:
         self.selection_mode=None
         self.general_option=None
         self.selection_side='player'
+        self.selected_attack=None
+        self.is_switch=False
         self.indexes={
             'general':0,
             'monster': 0,
@@ -60,43 +66,14 @@ class Battle:
         #timers
         self.timers={'pokeball_timer':Timer(1000),
                      'free':Timer(3000),
+                     'opponent attack':Timer(600, func=self.opponent_attack)
                      }
         self.setup=True
-
-    def input(self):
-        keys=pygame.key.get_just_pressed()
-
-        if keys[pygame.K_ESCAPE]:
-
-            self.update_all_monsters('reasume')
-            self.current_monster, self.selection_mode=None, None
-            self.indexes['general']=0
-            self.end_battle()
-        if self.selection_mode and self.current_monster:
-            match self.selection_mode:
-                case 'general': limiter=len(BATTLE_CHOICES['full'])
-                case 'attacks': limiter=len(self.current_monster.monster.held_abilities)
-                case 'switch': limiter=len(self.monsters['player'])-3
-            if keys[pygame.K_UP] :
-                    self.indexes[self.selection_mode] = (self.indexes[self.selection_mode]-1)%limiter
-            if keys[pygame.K_DOWN]:
-                    self.indexes[self.selection_mode] = (self.indexes[self.selection_mode]+1)%limiter
-            if keys[pygame.K_SPACE] :
-                if self.indexes['general']==0:
-                        self.selection_mode='attacks'
-                if self.indexes['general']==1:
-                        self.update_all_monsters('reasume')
-                        self.current_monster, self.selection_mode=None,None
-                        self.indexes['general']=0
-                if self.indexes['general']==2:
-                        self.selection_mode='switch'
-                if self.indexes['general']==3:
-                        pass
 
 
     def check_active(self):
         for monster_sprite in self.player_sprites.sprites()+self.opponent_sprites.sprites():
-            if monster_sprite.monster.initiative>=100:
+            if monster_sprite.monster.initiative>=100 +(1 if monster_sprite in self.opponent_sprites.sprites() else 0):
                 self.update_all_monsters('pause')
                 monster_sprite.monster.initiative=0
                 self.current_monster=monster_sprite
@@ -104,6 +81,10 @@ class Battle:
                 monster_sprite.set_highlight(True)
                 if self.player_sprites in monster_sprite.groups():
                     self.selection_mode='general'
+                else:
+                    self.selection_side='opponent'
+                    self.timers['opponent attack'].activate()
+                monster_sprite.monster.recive_ep()
     def update_all_monsters(self, option):
         for monster_sprite in self.player_sprites.sprites()+self.opponent_sprites.sprites():
             monster_sprite.monster.paused=True if option=='pause' else False
@@ -141,15 +122,173 @@ class Battle:
             group = (self.opponent_sprites, self.battle_sprites)
             pos = BATTLE_POSITIONS['right'][pos_index]
 
-        MonsterSprite(pos, frames, group, monster , index, pos_index, entity, self.apply_attack, self.create_monster, self.display_surf)
+        monster_sprite=MonsterSprite(pos, frames, group, monster , index, pos_index, entity, self.apply_attack, self.create_monster, self.display_surf)
 
         #ui
-        MonsterNameSprite(pos, self.battle_sprites, monster, index, entity, self.fonts['regular'])
-        MonsterLvlSprite(pos, self.battle_sprites, monster, index, entity,self.fonts['regular'])
-        MonsterStatSprite(pos, group, monster, index, entity, self.fonts['regular'], self.display_surf)
+        MonsterNameSprite(pos, self.battle_sprites, monster_sprite, index, entity, self.fonts['regular'])
+        MonsterLvlSprite(pos, self.battle_sprites, monster_sprite, index, entity,self.fonts['regular'])
+        MonsterStatSprite(pos, self.battle_sprites, monster_sprite, index, entity, self.fonts['regular'], self.display_surf)
 
-    def apply_attack(self):
+
+    def input(self):
+        keys=pygame.key.get_just_pressed()
+
+        if keys[pygame.K_ESCAPE] and self.selection_mode=='general' :
+
+            self.update_all_monsters('resume')
+            self.current_monster, self.selection_mode=None, None
+            self.indexes['general']=0
+            self.end_battle()
+            for monsters in self.monsters.values():
+                for monster in monsters.values():
+                    monster.is_selected = False
+        if self.selection_mode and self.current_monster:
+            match self.selection_mode:
+                case 'general': limiter=len(BATTLE_CHOICES['full'])
+                case 'attacks': limiter=len(self.current_monster.monster.get_ability(False))
+                case 'switch': limiter=len(self.monsters['player'])-3
+                case 'target': limiter = len(self.player_sprites) if self.selection_side=='player' else len( self.opponent_sprites)
+            if keys[pygame.K_UP] :
+                    self.indexes[self.selection_mode] = (self.indexes[self.selection_mode]-1)%limiter
+            if keys[pygame.K_DOWN]:
+                    self.indexes[self.selection_mode] = (self.indexes[self.selection_mode]+1)%limiter
+            if self.selection_mode == 'target':
+
+                sprite_group_highlight = self.player_sprites if self.selection_side == 'player' else self.opponent_sprites
+                sprites_highlight = {sprite.pos_index: sprite for sprite in sprite_group_highlight}
+                monster_highlight = sprites_highlight[list(sprites_highlight.keys())[self.indexes['target']]]
+                for index, monster in sprites_highlight.items():
+                    monster.monster.is_selected=(True if monster==monster_highlight else False)
+
+            if keys[pygame.K_SPACE] :
+                if self.selection_mode=='target':
+                        sprite_group=self.player_sprites if self.selection_side=='player' else self.opponent_sprites
+                        sprites={sprite.pos_index: sprite for sprite in sprite_group}
+                        monster_sprite=sprites[list(sprites.keys())[self.indexes['target']]]
+                        monster_sprite.set_highlight(True)
+                        self.apply_attack(monster_sprite, self.selected_attack,monster_sprite.pos_index, self.selection_side )
+
+
+                if self.selection_mode=='attacks':
+
+                    self.selection_mode='target'
+                    self.selected_attack=self.current_monster.monster.get_ability(False)[self.indexes['attacks']]
+                    self.selection_side=self.selected_attack['target']
+
+                if self.selection_mode=='general':
+
+                    if self.indexes['general']==0:
+                        if len(self.current_monster.monster.get_ability(False)) > 0:
+                            self.selection_mode='attacks'
+                        else:self.selection_mode='general'
+                    if self.indexes['general']==1:
+                            self.current_monster.is_defending=True
+                            self.update_all_monsters('resume')
+                            self.current_monster, self.selection_mode=None,None
+                            self.indexes['general']=0
+                    if self.indexes['general']==2:
+                            self.selection_mode='switch'
+                    if self.indexes['general']==3:
+                            pass
+                if self.selection_mode=='switch':
+
+                    if self.is_switch:
+                        index = self.current_monster.pos_index
+
+                        self.player_sprites.remove(self.current_monster)
+                        self.current_monster.dead()
+
+                        self.create_monster(index,self.monsters['player'][self.indexes['switch']+3],index,'player' )
+
+
+                        from_monster = self.monsters['player'][index]
+                        to_monster = self.monsters['player'][self.indexes['switch'] + 3]
+                        self.monsters['player'][index] = to_monster
+                        self.monsters['player'][self.indexes['switch'] + 3] = from_monster
+                        self.update_all_monsters('resume')
+                        self.player_sprites.sprites()[index]=0
+
+                        
+                        self.current_monster, self.selection_mode=None, None
+                        self.is_switch = False
+
+
+                    else:self.is_switch=True
+            if keys[pygame.K_ESCAPE]:
+                self.selection_mode='general'
+
+    def apply_attack(self, target, attack, pos_index, side):
+        self.current_monster.set_attack()
+        AttackSprite(self.battle_sprites,target, pos_index, attack, side, self.attack_frames)
+
+        amount=attack['amount']
+        current_element=self.current_monster.monster.element
+        target_element=target.monster.element
+
+        multiply=1
+        match (current_element, target_element)  :
+            case  ('fire','plant')|('plant','water')|('water','fire'): multiply*=2
+            case ('fire','water')|('plant','fire')|('water','plant'): multiply*=0.5
+
+        defense=1-target.monster.base_stats['defense']/2000
+        if target.is_defending:
+            defense*=0.2
+        defense=max(0, min(defense, 1))
+
+        damage=amount*multiply*defense*self.current_monster.monster.base_stats['attack']*self.current_monster.monster.lvl*0.7
+        target.monster.hp-=int(damage)
+        self.current_monster.monster.is_selected = False
+        target.is_selected=False
+        self.update_all_monsters('reasume')
+        self.current_monster.monster.drain_energy(attack)
+
+        self.current_monster, self.selection_mode = None, None
+
+        self.check_alive()
+    def opponent_attack(self):
+        if self.current_monster:
+            decisions=('attack', 'defense')
+            decisions_weights=(2,1)
+            decision=choices(decisions, decisions_weights)[0]
+            abilities=self.current_monster.monster.get_ability(False)
+            if decision=='attack':
+
+                if len(abilities)>0:
+                    attack = choice(abilities)
+                    side='player' if attack['target']=='opponent' else 'opponent'
+                    target=choice(self.opponent_sprites.sprites() if side=='opponent' else self.player_sprites.sprites())
+
+
+                    self.apply_attack(target, attack, target.pos_index,side )
+
+                else:
+                    self.current_monster.is_defending = True
+                    self.update_all_monsters('reasume')
+                    self.current_monster, self.selection_mode = None, None
+
+            elif decision=='defense':
+                self.current_monster.is_defending = True
+                self.update_all_monsters('reasume')
+
+                self.current_monster, self.selection_mode = None, None
+    def check_alive(self):
+        for monster_sprite in self.player_sprites.sprites()+self.opponent_sprites.sprites():
+            if monster_sprite.monster.hp <=0:
+                print(f'{monster_sprite.monster} is dead' )
+                monster_sprite.timers['death timer'].activate()
+                if monster_sprite in self.opponent_sprites:
+                    self.opponent_sprites.remove(monster_sprite)
+
+                if monster_sprite in self.player_sprites:
+                    self.player_sprites.remove(monster_sprite)
+
+
+                self.indexes= {key:0 for key in self.indexes.keys()}
+    def check_end_battle(self):
         pass
+
+
+
 
     def catch(self):
         keys = pygame.key.get_just_pressed()
@@ -191,16 +330,17 @@ class Battle:
         bg_rect=pygame.Rect(self.current_monster.rect.topright, (width, height))
         pygame.draw.rect(self.display_surf, bg_color, bg_rect, 0 ,5)
 
-        for index, (name, data) in enumerate(self.current_monster.monster.held_abilities.items()):
+        for index,  attack in enumerate(self.current_monster.monster.get_ability(False)):
             if self.indexes['attacks'] >3:
                 offset=self.indexes['attacks'] -3
             else:
                 offset=0
-            # bg
+
+
             bg = pygame.Rect(bg_rect.topleft + vector(0, (index - offset) * height / 4), (width, height / 4))
-            text_surf=self.fonts['regular'].render(name, False,
+            text_surf=self.fonts['regular'].render(attack['name'], False,
                                                    (colors['picked_grey'] if self.indexes['attacks'] != index else
-                                                    (colors[data['element']] if data['element'] !='normal' else
+                                                    (colors[attack['element']] if attack['element'] !='normal' else
                                                      colors['grey'])))
             text_rect=text_surf.get_rect(topleft=(bg_rect.topleft +vector(10, (index-offset)*height/4 )))
             if bg_rect.colliderect(text_rect):
@@ -295,6 +435,8 @@ class Battle:
                 print('flee')
 
     def update(self, dt):
+        #print(f"opponent:{self.opponent_sprites}"
+         #     f"player:{self.player_sprites}")
 
         #default
         self.display(dt)

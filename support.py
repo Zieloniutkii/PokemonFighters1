@@ -146,6 +146,27 @@ def check_relation(radius, entity, target, tolerance=30):
 
     else: return False
 
+def attack_support(*path, cols, rows):
+    new_dict={}
+    tiles = import_tile_map(cols, rows, *path)
+
+    for row in range(rows):
+        for col in range(cols):
+            new_dict[col]=tiles[col, row]
+    return new_dict
+
+def import_attack(*path):
+    new_dict={}
+
+    for _, __, file_names in list(walk(join(*path))):
+        for file_name in file_names:
+            name=file_name.split('.')[0]
+            new_dict[name]=attack_support(join(*path, name), cols=4, rows=1 )
+    return new_dict
+
+
+
+
 def bar_draw(surface, rect, maximum, current,color, bg_color, radius=3):
     bg_rect=rect.copy()
     current_rect=pygame.Rect(rect.topleft, (rect.width*current/maximum, rect.height))

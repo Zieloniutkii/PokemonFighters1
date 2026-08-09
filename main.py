@@ -35,9 +35,9 @@ class Game():
 
         #player_monsters
         self.player_monsters={
-            0: Monster('Jacana', 32),
-            1: Monster('Charmadillo', 32),
-            2: Monster('Pluma', 32),
+            0: Monster('Jacana', 20),
+            1: Monster('Charmadillo', 20),
+            2: Monster('Pluma', 20),
             3: Monster('Ivieron', 32),
             4: Monster('Cindrill', 16),
             5: Monster('Atrox', 10),
@@ -49,9 +49,9 @@ class Game():
         }
 
         self.dummy_monsters = {
-            0: Monster('Jacana', 3),
-            1: Monster('Charmadillo', 3),
-            2: Monster('Pluma', 3),
+            0: Monster('Jacana', 21),
+            1: Monster('Charmadillo', 21),
+            2: Monster('Pluma', 21),
             3: Monster('Ivieron', 32),
             4: Monster('Cindrill', 16),
             5: Monster('Atrox', 10),
